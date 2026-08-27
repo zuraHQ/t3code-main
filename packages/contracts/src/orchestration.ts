@@ -292,6 +292,52 @@ export const OrchestrationProposedPlan = Schema.Struct({
 });
 export type OrchestrationProposedPlan = typeof OrchestrationProposedPlan.Type;
 
+export const OrchestrationArtifactId = TrimmedNonEmptyString;
+export type OrchestrationArtifactId = typeof OrchestrationArtifactId.Type;
+
+export const OrchestrationArtifactVariantId = TrimmedNonEmptyString;
+export type OrchestrationArtifactVariantId = typeof OrchestrationArtifactVariantId.Type;
+
+/**
+ * One candidate rendering of a component. `source` is the full module text the
+ * agent produced; it is written to a scratch directory and mounted by the
+ * project's own dev server, so it resolves the project's real imports, design
+ * tokens, and Tailwind rather than a synthetic sandbox approximation.
+ */
+export const OrchestrationArtifactVariant = Schema.Struct({
+  id: OrchestrationArtifactVariantId,
+  label: TrimmedNonEmptyString,
+  source: TrimmedNonEmptyString,
+  notes: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+});
+export type OrchestrationArtifactVariant = typeof OrchestrationArtifactVariant.Type;
+
+/**
+ * A set of candidate components rendered inline in the timeline. Nothing is
+ * written to `targetPath` until a variant is accepted; until then the variants
+ * exist only under the gitignored scratch root.
+ */
+export const OrchestrationArtifact = Schema.Struct({
+  id: OrchestrationArtifactId,
+  turnId: Schema.NullOr(TurnId),
+  title: TrimmedNonEmptyString,
+  // Workspace-relative path the accepted variant is written to.
+  targetPath: TrimmedNonEmptyString,
+  variants: Schema.Array(OrchestrationArtifactVariant),
+  // Port of the dev server that serves the scratch previews. Null means the
+  // client falls back to its own discovery / manual entry.
+  devServerPort: Schema.NullOr(Schema.Number).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  acceptedVariantId: Schema.NullOr(OrchestrationArtifactVariantId).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
+  acceptedAt: Schema.NullOr(IsoDateTime).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
+  createdAt: IsoDateTime,
+  updatedAt: IsoDateTime,
+});
+export type OrchestrationArtifact = typeof OrchestrationArtifact.Type;
+
 const SourceProposedPlanReference = Schema.Struct({
   threadId: ThreadId,
   planId: OrchestrationProposedPlanId,
@@ -440,6 +486,9 @@ export const OrchestrationThread = Schema.Struct({
   deletedAt: Schema.NullOr(IsoDateTime),
   messages: Schema.Array(OrchestrationMessage),
   proposedPlans: Schema.Array(OrchestrationProposedPlan).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  artifacts: Schema.Array(OrchestrationArtifact).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   activities: Schema.Array(OrchestrationThreadActivity),
@@ -939,6 +988,15 @@ const ThreadSessionStopCommand = Schema.Struct({
   onlyIfSettled: Schema.optional(Schema.Boolean),
 });
 
+const ThreadArtifactAcceptCommand = Schema.Struct({
+  type: Schema.Literal("thread.artifact.accept"),
+  commandId: CommandId,
+  threadId: ThreadId,
+  artifactId: OrchestrationArtifactId,
+  variantId: OrchestrationArtifactVariantId,
+  createdAt: IsoDateTime,
+});
+
 const DispatchableClientOrchestrationCommand = Schema.Union([
   ProjectCreateCommand,
   ProjectMetaUpdateCommand,
@@ -960,6 +1018,7 @@ const DispatchableClientOrchestrationCommand = Schema.Union([
   ThreadTurnStartCommand,
   ThreadTurnInterruptCommand,
   ThreadApprovalRespondCommand,
+  ThreadArtifactAcceptCommand,
   ThreadUserInputRespondCommand,
   ThreadCheckpointRevertCommand,
   ThreadSessionStopCommand,
@@ -988,6 +1047,7 @@ export const ClientOrchestrationCommand = Schema.Union([
   ClientThreadTurnStartCommand,
   ThreadTurnInterruptCommand,
   ThreadApprovalRespondCommand,
+  ThreadArtifactAcceptCommand,
   ThreadUserInputRespondCommand,
   ThreadCheckpointRevertCommand,
   ThreadSessionStopCommand,
@@ -1026,6 +1086,14 @@ const ThreadProposedPlanUpsertCommand = Schema.Struct({
   commandId: CommandId,
   threadId: ThreadId,
   proposedPlan: OrchestrationProposedPlan,
+  createdAt: IsoDateTime,
+});
+
+const ThreadArtifactUpsertCommand = Schema.Struct({
+  type: Schema.Literal("thread.artifact.upsert"),
+  commandId: CommandId,
+  threadId: ThreadId,
+  artifact: OrchestrationArtifact,
   createdAt: IsoDateTime,
 });
 
@@ -1072,6 +1140,7 @@ const InternalOrchestrationCommand = Schema.Union([
   ThreadMessageAssistantDeltaCommand,
   ThreadMessageAssistantCompleteCommand,
   ThreadProposedPlanUpsertCommand,
+  ThreadArtifactUpsertCommand,
   ThreadTurnDiffCompleteCommand,
   ThreadActivityAppendCommand,
   ThreadRevertCompleteCommand,
@@ -1113,6 +1182,8 @@ export const OrchestrationEventType = Schema.Literals([
   "thread.session-stop-requested",
   "thread.session-set",
   "thread.proposed-plan-upserted",
+  "thread.artifact-upserted",
+  "thread.artifact-accepted",
   "thread.turn-diff-completed",
   "thread.activity-appended",
 ]);
@@ -1334,6 +1405,18 @@ export const ThreadProposedPlanUpsertedPayload = Schema.Struct({
   proposedPlan: OrchestrationProposedPlan,
 });
 
+export const ThreadArtifactUpsertedPayload = Schema.Struct({
+  threadId: ThreadId,
+  artifact: OrchestrationArtifact,
+});
+
+export const ThreadArtifactAcceptedPayload = Schema.Struct({
+  threadId: ThreadId,
+  artifactId: OrchestrationArtifactId,
+  variantId: OrchestrationArtifactVariantId,
+  acceptedAt: IsoDateTime,
+});
+
 export const ThreadTurnDiffCompletedPayload = Schema.Struct({
   threadId: ThreadId,
   turnId: TurnId,
@@ -1519,6 +1602,16 @@ export const OrchestrationEvent = Schema.Union([
     ...EventBaseFields,
     type: Schema.Literal("thread.proposed-plan-upserted"),
     payload: ThreadProposedPlanUpsertedPayload,
+  }),
+  Schema.Struct({
+    ...EventBaseFields,
+    type: Schema.Literal("thread.artifact-upserted"),
+    payload: ThreadArtifactUpsertedPayload,
+  }),
+  Schema.Struct({
+    ...EventBaseFields,
+    type: Schema.Literal("thread.artifact-accepted"),
+    payload: ThreadArtifactAcceptedPayload,
   }),
   Schema.Struct({
     ...EventBaseFields,

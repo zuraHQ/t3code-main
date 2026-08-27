@@ -113,6 +113,7 @@ function makeReadModel(
       backgroundLiveness: thread.backgroundLiveness ?? null,
       activities: [],
       proposedPlans: [],
+      artifacts: [],
       checkpoints: [],
       deletedAt: null,
     })),

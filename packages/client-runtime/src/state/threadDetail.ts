@@ -2,6 +2,7 @@ import type {
   OrchestrationCheckpointSummary,
   OrchestrationLatestTurn,
   OrchestrationMessage,
+  OrchestrationArtifact,
   OrchestrationProposedPlan,
   OrchestrationSession,
   OrchestrationThread,
@@ -20,6 +21,7 @@ import { THREAD_STATE_IDLE_TTL_MS } from "./threadRetention.ts";
 const EMPTY_MESSAGES: ReadonlyArray<OrchestrationMessage> = Object.freeze([]);
 const EMPTY_ACTIVITIES: ReadonlyArray<OrchestrationThreadActivity> = Object.freeze([]);
 const EMPTY_PROPOSED_PLANS: ReadonlyArray<OrchestrationProposedPlan> = Object.freeze([]);
+const EMPTY_ARTIFACTS: ReadonlyArray<OrchestrationArtifact> = Object.freeze([]);
 const EMPTY_CHECKPOINTS: ReadonlyArray<OrchestrationCheckpointSummary> = Object.freeze([]);
 
 /**
@@ -148,6 +150,16 @@ export function createEnvironmentThreadDetailAtoms<E>(
     ),
   );
 
+  const threadArtifactsAtomFamily = Atom.family((key: string) =>
+    Atom.make(
+      (get): ReadonlyArray<OrchestrationArtifact> =>
+        get(threadDetailAtomFamily(key))?.artifacts ?? EMPTY_ARTIFACTS,
+    ).pipe(
+      Atom.setIdleTTL(THREAD_STATE_IDLE_TTL_MS),
+      Atom.withLabel(`environment-thread-artifacts:${key}`),
+    ),
+  );
+
   const threadCheckpointsAtomFamily = Atom.family((key: string) =>
     Atom.make(
       (get): ReadonlyArray<OrchestrationCheckpointSummary> =>
@@ -184,6 +196,7 @@ export function createEnvironmentThreadDetailAtoms<E>(
     messagesAtom: (ref: ScopedThreadRef) => threadMessagesAtomFamily(threadKey(ref)),
     activitiesAtom: (ref: ScopedThreadRef) => threadActivitiesAtomFamily(threadKey(ref)),
     proposedPlansAtom: (ref: ScopedThreadRef) => threadProposedPlansAtomFamily(threadKey(ref)),
+    artifactsAtom: (ref: ScopedThreadRef) => threadArtifactsAtomFamily(threadKey(ref)),
     checkpointsAtom: (ref: ScopedThreadRef) => threadCheckpointsAtomFamily(threadKey(ref)),
     sessionAtom: (ref: ScopedThreadRef) => threadSessionAtomFamily(threadKey(ref)),
     latestTurnAtom: (ref: ScopedThreadRef) => threadLatestTurnAtomFamily(threadKey(ref)),

@@ -23,6 +23,11 @@ const proposedPlanOrder = O.combine<OrchestrationThread["proposedPlans"][number]
   O.mapInput(O.String, (p) => p.id),
 );
 
+const artifactOrder = O.combine<OrchestrationThread["artifacts"][number]>(
+  O.mapInput(O.String, (a) => a.createdAt),
+  O.mapInput(O.String, (a) => a.id),
+);
+
 const checkpointOrder = O.mapInput(
   O.Number,
   (cp: OrchestrationThread["checkpoints"][number]) =>
@@ -98,6 +103,7 @@ export function applyThreadDetailEvent(
           deletedAt: null,
           messages: [],
           proposedPlans: [],
+          artifacts: [],
           activities: [],
           checkpoints: [],
           session: null,
@@ -468,6 +474,43 @@ export function applyThreadDetailEvent(
       return {
         kind: "updated",
         thread: { ...thread, proposedPlans, updatedAt: event.occurredAt },
+      };
+    }
+
+    // ── Artifacts ───────────────────────────────────────────────────
+    case "thread.artifact-upserted": {
+      const artifact = event.payload.artifact;
+
+      const artifacts = pipe(
+        thread.artifacts,
+        Arr.filter((entry) => entry.id !== artifact.id),
+        Arr.append(artifact),
+        Arr.sort(artifactOrder),
+      );
+
+      return {
+        kind: "updated",
+        thread: { ...thread, artifacts, updatedAt: event.occurredAt },
+      };
+    }
+
+    case "thread.artifact-accepted": {
+      const { artifactId, variantId, acceptedAt } = event.payload;
+
+      const artifacts = thread.artifacts.map((entry) =>
+        entry.id === artifactId
+          ? {
+              ...entry,
+              acceptedVariantId: variantId,
+              acceptedAt,
+              updatedAt: acceptedAt,
+            }
+          : entry,
+      );
+
+      return {
+        kind: "updated",
+        thread: { ...thread, artifacts, updatedAt: event.occurredAt },
       };
     }
 

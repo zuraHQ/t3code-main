@@ -28,6 +28,7 @@ import {
   type ProjectionThreadProposedPlan,
   ProjectionThreadProposedPlanRepository,
 } from "../../persistence/Services/ProjectionThreadProposedPlans.ts";
+import { ProjectionThreadArtifactRepository } from "../../persistence/Services/ProjectionThreadArtifacts.ts";
 import { ProjectionThreadSessionRepository } from "../../persistence/Services/ProjectionThreadSessions.ts";
 import {
   type ProjectionTurn,
@@ -39,6 +40,7 @@ import { ProjectionProjectRepositoryLive } from "../../persistence/Layers/Projec
 import { ProjectionStateRepositoryLive } from "../../persistence/Layers/ProjectionState.ts";
 import { ProjectionThreadActivityRepositoryLive } from "../../persistence/Layers/ProjectionThreadActivities.ts";
 import { ProjectionThreadMessageRepositoryLive } from "../../persistence/Layers/ProjectionThreadMessages.ts";
+import { ProjectionThreadArtifactRepositoryLive } from "../../persistence/Layers/ProjectionThreadArtifacts.ts";
 import { ProjectionThreadProposedPlanRepositoryLive } from "../../persistence/Layers/ProjectionThreadProposedPlans.ts";
 import { ProjectionThreadSessionRepositoryLive } from "../../persistence/Layers/ProjectionThreadSessions.ts";
 import { ProjectionTurnRepositoryLive } from "../../persistence/Layers/ProjectionTurns.ts";
@@ -60,6 +62,7 @@ export const ORCHESTRATION_PROJECTOR_NAMES = {
   threads: "projection.threads",
   threadMessages: "projection.thread-messages",
   threadProposedPlans: "projection.thread-proposed-plans",
+  threadArtifacts: "projection.thread-artifacts",
   threadActivities: "projection.thread-activities",
   threadSessions: "projection.thread-sessions",
   threadTurns: "projection.thread-turns",
@@ -499,6 +502,7 @@ const makeOrchestrationProjectionPipeline = Effect.fn("makeOrchestrationProjecti
     const projectionThreadRepository = yield* ProjectionThreadRepository;
     const projectionThreadMessageRepository = yield* ProjectionThreadMessageRepository;
     const projectionThreadProposedPlanRepository = yield* ProjectionThreadProposedPlanRepository;
+    const projectionThreadArtifactRepository = yield* ProjectionThreadArtifactRepository;
     const projectionThreadActivityRepository = yield* ProjectionThreadActivityRepository;
     const projectionThreadSessionRepository = yield* ProjectionThreadSessionRepository;
     const projectionTurnRepository = yield* ProjectionTurnRepository;
@@ -888,6 +892,8 @@ const makeOrchestrationProjectionPipeline = Effect.fn("makeOrchestrationProjecti
 
         case "thread.message-sent":
         case "thread.proposed-plan-upserted":
+        case "thread.artifact-upserted":
+        case "thread.artifact-accepted":
         case "thread.activity-appended":
         case "thread.approval-response-requested":
         case "thread.user-input-response-requested": {
@@ -1056,6 +1062,54 @@ const makeOrchestrationProjectionPipeline = Effect.fn("makeOrchestrationProjecti
           );
           return;
         }
+
+        default:
+          return;
+      }
+    });
+
+    const applyThreadArtifactsProjection: ProjectorDefinition["apply"] = Effect.fn(
+      "applyThreadArtifactsProjection",
+    )(function* (event, _attachmentSideEffects) {
+      switch (event.type) {
+        case "thread.artifact-upserted":
+          yield* projectionThreadArtifactRepository.upsert({
+            artifactId: event.payload.artifact.id,
+            threadId: event.payload.threadId,
+            turnId: event.payload.artifact.turnId,
+            title: event.payload.artifact.title,
+            targetPath: event.payload.artifact.targetPath,
+            variants: event.payload.artifact.variants,
+            devServerPort: event.payload.artifact.devServerPort,
+            acceptedVariantId: event.payload.artifact.acceptedVariantId,
+            acceptedAt: event.payload.artifact.acceptedAt,
+            createdAt: event.payload.artifact.createdAt,
+            updatedAt: event.payload.artifact.updatedAt,
+          });
+          return;
+
+        case "thread.artifact-accepted": {
+          const existingRows = yield* projectionThreadArtifactRepository.listByThreadId({
+            threadId: event.payload.threadId,
+          });
+          const existing = existingRows.find((row) => row.artifactId === event.payload.artifactId);
+          if (existing === undefined) {
+            return;
+          }
+          yield* projectionThreadArtifactRepository.upsert({
+            ...existing,
+            acceptedVariantId: event.payload.variantId,
+            acceptedAt: event.payload.acceptedAt,
+            updatedAt: event.payload.acceptedAt,
+          });
+          return;
+        }
+
+        case "thread.deleted":
+          yield* projectionThreadArtifactRepository.deleteByThreadId({
+            threadId: event.payload.threadId,
+          });
+          return;
 
         default:
           return;
@@ -1659,6 +1713,10 @@ const makeOrchestrationProjectionPipeline = Effect.fn("makeOrchestrationProjecti
         apply: applyThreadProposedPlansProjection,
       },
       {
+        name: ORCHESTRATION_PROJECTOR_NAMES.threadArtifacts,
+        apply: applyThreadArtifactsProjection,
+      },
+      {
         name: ORCHESTRATION_PROJECTOR_NAMES.threadActivities,
         apply: applyThreadActivitiesProjection,
       },
@@ -1781,6 +1839,7 @@ export const OrchestrationProjectionPipelineLive = Layer.effect(
   Layer.provideMerge(ProjectionThreadRepositoryLive),
   Layer.provideMerge(ProjectionThreadMessageRepositoryLive),
   Layer.provideMerge(ProjectionThreadProposedPlanRepositoryLive),
+  Layer.provideMerge(ProjectionThreadArtifactRepositoryLive),
   Layer.provideMerge(ProjectionThreadActivityRepositoryLive),
   Layer.provideMerge(ProjectionThreadSessionRepositoryLive),
   Layer.provideMerge(ProjectionTurnRepositoryLive),

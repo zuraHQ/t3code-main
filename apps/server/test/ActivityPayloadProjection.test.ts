@@ -64,6 +64,7 @@ function makeThread(activities: ReadonlyArray<OrchestrationThreadActivity>): Orc
     deletedAt: null,
     messages: [],
     proposedPlans: [],
+    artifacts: [],
     activities,
     checkpoints: [],
     session: null,

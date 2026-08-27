@@ -66,6 +66,9 @@ import {
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { buildExpandedImagePreview, ExpandedImagePreview } from "./ExpandedImagePreview";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { threadEnvironment } from "~/state/threads";
+import { ArtifactCard } from "./ArtifactCard";
 import { ProposedPlanCard } from "./ProposedPlanCard";
 import { ChangedFilesCard } from "./ChangedFilesTree";
 import { shouldAutoExpandChangedFiles } from "./changedFilesPresentation";
@@ -979,6 +982,7 @@ const TimelineRowContent = memo(function TimelineRowContent({ row }: { row: Time
         <AssistantTimelineRow row={row} />
       ) : null}
       {row.kind === "proposed-plan" ? <ProposedPlanTimelineRow row={row} /> : null}
+      {row.kind === "artifact" ? <ArtifactTimelineRow row={row} /> : null}
       {row.kind === "turn-plan" ? <TurnPlanTimelineRow row={row} /> : null}
       {row.kind === "working" ? <WorkingTimelineRow row={row} /> : null}
     </div>
@@ -1207,6 +1211,39 @@ function ProposedPlanTimelineRow({
         cwd={ctx.markdownCwd}
         workspaceRoot={ctx.workspaceRoot}
       />
+    </div>
+  );
+}
+
+function ArtifactTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "artifact" }> }) {
+  const ctx = use(TimelineRowCtx);
+  const acceptArtifact = useAtomCommand(threadEnvironment.acceptArtifact, {
+    reportFailure: false,
+  });
+  const [accepting, setAccepting] = useState(false);
+
+  const handleAccept = useCallback(
+    (variantId: string) => {
+      const threadId = ctx.threadRef?.threadId;
+      if (threadId === undefined) return;
+      setAccepting(true);
+      void acceptArtifact({
+        environmentId: ctx.activeThreadEnvironmentId,
+        input: {
+          threadId,
+          artifactId: row.artifact.id,
+          variantId,
+        },
+      }).finally(() => {
+        setAccepting(false);
+      });
+    },
+    [acceptArtifact, ctx.activeThreadEnvironmentId, ctx.threadRef?.threadId, row.artifact.id],
+  );
+
+  return (
+    <div className="min-w-0 px-1 py-0.5">
+      <ArtifactCard artifact={row.artifact} onAccept={handleAccept} accepting={accepting} />
     </div>
   );
 }

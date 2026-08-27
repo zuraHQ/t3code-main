@@ -97,6 +97,7 @@ describe("orchestration projector", () => {
         deletedAt: null,
         messages: [],
         proposedPlans: [],
+        artifacts: [],
         activities: [],
         checkpoints: [],
         session: null,

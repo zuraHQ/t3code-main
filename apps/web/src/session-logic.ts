@@ -12,6 +12,7 @@ import {
   ProviderApprovalOption,
   ProviderRequestKind,
   type ToolLifecycleItemType,
+  type OrchestrationArtifact,
   type UserInputQuestion,
   type ThreadId,
   type TurnId,
@@ -168,6 +169,12 @@ export type TimelineEntry =
       kind: "proposed-plan";
       createdAt: string;
       proposedPlan: ProposedPlan;
+    }
+  | {
+      id: string;
+      kind: "artifact";
+      createdAt: string;
+      artifact: OrchestrationArtifact;
     }
   | {
       id: string;
@@ -1825,6 +1832,7 @@ export function deriveTimelineEntries(
   proposedPlans: ReadonlyArray<ProposedPlan>,
   workEntries: ReadonlyArray<WorkLogEntry>,
   turnPlans: ReadonlyArray<TurnPlanEntry> = [],
+  artifacts: ReadonlyArray<OrchestrationArtifact> = [],
 ): TimelineEntry[] {
   const messageRows: TimelineEntry[] = messages.map((message) => ({
     id: message.id,
@@ -1844,15 +1852,25 @@ export function deriveTimelineEntries(
     createdAt: turnPlan.createdAt,
     turnPlan,
   }));
+  const artifactRows: TimelineEntry[] = artifacts.map((artifact) => ({
+    id: artifact.id,
+    kind: "artifact",
+    createdAt: artifact.createdAt,
+    artifact,
+  }));
   const workRows: TimelineEntry[] = workEntries.map((entry) => ({
     id: entry.id,
     kind: "work",
     createdAt: entry.createdAt,
     entry,
   }));
-  return [...messageRows, ...proposedPlanRows, ...turnPlanRows, ...workRows].toSorted((a, b) =>
-    a.createdAt.localeCompare(b.createdAt),
-  );
+  return [
+    ...messageRows,
+    ...proposedPlanRows,
+    ...turnPlanRows,
+    ...artifactRows,
+    ...workRows,
+  ].toSorted((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export function inferCheckpointTurnCountByTurnId(

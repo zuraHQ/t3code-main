@@ -465,6 +465,7 @@ it.effect("defaults settled fields when decoding historical thread data", () =>
       deletedAt: null,
       messages: [],
       proposedPlans: [],
+      artifacts: [],
       activities: [],
       checkpoints: [],
     });

@@ -74,6 +74,7 @@ const BASE_THREAD: OrchestrationThread = {
   deletedAt: null,
   messages: [],
   proposedPlans: [],
+  artifacts: [],
   activities: [],
   checkpoints: [],
   session: null,

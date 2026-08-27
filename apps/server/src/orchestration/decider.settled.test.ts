@@ -57,6 +57,7 @@ function makeReadModel(
         deletedAt: null,
         messages,
         proposedPlans: [],
+        artifacts: [],
         activities,
         checkpoints: [],
         session,

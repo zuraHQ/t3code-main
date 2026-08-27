@@ -20,6 +20,8 @@ import {
   ThreadDeletedPayload,
   ThreadInteractionModeSetPayload,
   ThreadMetaUpdatedPayload,
+  ThreadArtifactAcceptedPayload,
+  ThreadArtifactUpsertedPayload,
   ThreadProposedPlanUpsertedPayload,
   ThreadRuntimeModeSetPayload,
   ThreadSettledPayload,
@@ -654,6 +656,71 @@ export function projectEvent(
           ...nextBase,
           threads: updateThread(nextBase.threads, payload.threadId, {
             proposedPlans,
+            updatedAt: event.occurredAt,
+          }),
+        };
+      });
+
+    case "thread.artifact-upserted":
+      return Effect.gen(function* () {
+        const payload = yield* decodeForEvent(
+          ThreadArtifactUpsertedPayload,
+          event.payload,
+          event.type,
+          "payload",
+        );
+        const thread = nextBase.threads.find((entry) => entry.id === payload.threadId);
+        if (!thread) {
+          return nextBase;
+        }
+
+        const artifacts = [
+          ...thread.artifacts.filter((entry) => entry.id !== payload.artifact.id),
+          payload.artifact,
+        ]
+          .toSorted(
+            (left, right) =>
+              left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+          )
+          .slice(-200);
+
+        return {
+          ...nextBase,
+          threads: updateThread(nextBase.threads, payload.threadId, {
+            artifacts,
+            updatedAt: event.occurredAt,
+          }),
+        };
+      });
+
+    case "thread.artifact-accepted":
+      return Effect.gen(function* () {
+        const payload = yield* decodeForEvent(
+          ThreadArtifactAcceptedPayload,
+          event.payload,
+          event.type,
+          "payload",
+        );
+        const thread = nextBase.threads.find((entry) => entry.id === payload.threadId);
+        if (!thread) {
+          return nextBase;
+        }
+
+        const artifacts = thread.artifacts.map((entry) =>
+          entry.id === payload.artifactId
+            ? {
+                ...entry,
+                acceptedVariantId: payload.variantId,
+                acceptedAt: payload.acceptedAt,
+                updatedAt: payload.acceptedAt,
+              }
+            : entry,
+        );
+
+        return {
+          ...nextBase,
+          threads: updateThread(nextBase.threads, payload.threadId, {
+            artifacts,
             updatedAt: event.occurredAt,
           }),
         };

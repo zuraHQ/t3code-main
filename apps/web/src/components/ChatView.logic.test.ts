@@ -237,6 +237,7 @@ function makeThread(overrides: Partial<Thread> = {}): Thread {
     session: null,
     messages: [],
     proposedPlans: [],
+    artifacts: [],
     activities: [],
     checkpoints: [],
     createdAt: now,
@@ -311,6 +312,7 @@ describe("buildLoadingThreadFromShell", () => {
       deletedAt: null,
       messages: [],
       proposedPlans: [],
+      artifacts: [],
       activities: [],
       checkpoints: [],
     });

@@ -9,7 +9,12 @@ import {
   type WorkLogEntry,
 } from "../../session-logic";
 import { type ChatMessage, type ProposedPlan, type TurnDiffSummary } from "../../types";
-import { type MessageId, type OrchestrationLatestTurn, type TurnId } from "@t3tools/contracts";
+import {
+  type MessageId,
+  type OrchestrationArtifact,
+  type OrchestrationLatestTurn,
+  type TurnId,
+} from "@t3tools/contracts";
 
 export const MAX_VISIBLE_WORK_LOG_ENTRIES = 1;
 export const TIMELINE_MINIMAP_ITEM_SPACING = 8;
@@ -232,6 +237,12 @@ export type MessagesTimelineRow =
       id: string;
       createdAt: string;
       proposedPlan: ProposedPlan;
+    }
+  | {
+      kind: "artifact";
+      id: string;
+      createdAt: string;
+      artifact: OrchestrationArtifact;
     }
   | {
       kind: "turn-plan";
@@ -730,7 +741,8 @@ export function deriveMessagesTimelineRows(input: {
         entry.entry.toolLifecycleStatus === "inProgress"
       );
     }
-    if (entry.kind === "proposed-plan" || entry.kind === "turn-plan") return true;
+    if (entry.kind === "proposed-plan" || entry.kind === "turn-plan" || entry.kind === "artifact")
+      return true;
     return false;
   });
 
@@ -987,6 +999,16 @@ export function deriveMessagesTimelineRows(input: {
       continue;
     }
 
+    if (timelineEntry.kind === "artifact") {
+      nextRows.push({
+        kind: "artifact",
+        id: timelineEntry.id,
+        createdAt: timelineEntry.createdAt,
+        artifact: timelineEntry.artifact,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "turn-plan") {
       nextRows.push({
         kind: "turn-plan",
@@ -1077,6 +1099,9 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
 
     case "proposed-plan":
       return a.proposedPlan === (b as typeof a).proposedPlan;
+
+    case "artifact":
+      return a.artifact === (b as typeof a).artifact;
 
     case "turn-plan": {
       const bp = b as typeof a;

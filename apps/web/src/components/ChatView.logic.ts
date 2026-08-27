@@ -174,6 +174,7 @@ export function buildLocalDraftThread(
     checkpoints: [],
     activities: [],
     proposedPlans: [],
+    artifacts: [],
   };
 }
 
@@ -182,6 +183,7 @@ export function buildLoadingThreadFromShell(shell: ThreadShell): Thread {
     ...shell,
     messages: [],
     proposedPlans: [],
+    artifacts: [],
     activities: [],
     checkpoints: [],
     deletedAt: null,

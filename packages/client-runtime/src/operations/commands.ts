@@ -50,6 +50,7 @@ export type InterruptThreadTurnInput = CommandInput<"thread.turn.interrupt">;
 export type RespondToThreadApprovalInput = CommandInput<"thread.approval.respond">;
 export type RespondToThreadUserInputInput = CommandInput<"thread.user-input.respond">;
 export type RevertThreadCheckpointInput = CommandInput<"thread.checkpoint.revert">;
+export type AcceptThreadArtifactInput = CommandInput<"thread.artifact.accept">;
 export type StopThreadSessionInput = CommandInput<"thread.session.stop">;
 
 type DispatchTag = typeof ORCHESTRATION_WS_METHODS.dispatchCommand;
@@ -308,6 +309,18 @@ export const respondToThreadUserInput: (input: RespondToThreadUserInputInput) =>
       createdAt: metadata.createdAt,
     });
   });
+
+export const acceptThreadArtifact: (input: AcceptThreadArtifactInput) => CommandEffect = Effect.fn(
+  "EnvironmentCommands.acceptThreadArtifact",
+)(function* (input) {
+  const metadata = yield* timestampedCommandMetadata(input);
+  return yield* dispatch({
+    ...input,
+    type: "thread.artifact.accept",
+    commandId: metadata.commandId,
+    createdAt: metadata.createdAt,
+  });
+});
 
 export const revertThreadCheckpoint: (input: RevertThreadCheckpointInput) => CommandEffect =
   Effect.fn("EnvironmentCommands.revertThreadCheckpoint")(function* (input) {

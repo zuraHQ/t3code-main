@@ -634,7 +634,9 @@ export type PreviewAutomationResponse = typeof PreviewAutomationResponse.Type;
 export class PreviewAutomationUnavailableError extends Schema.TaggedErrorClass<PreviewAutomationUnavailableError>()(
   "PreviewAutomationUnavailableError",
   {
-    capability: Schema.Literal("preview"),
+    // Widened past "preview" once MCP grew a second capability; the message
+    // interpolates it, so a literal would exclude every new toolkit.
+    capability: TrimmedNonEmptyString,
     environmentId: EnvironmentId,
     threadId: ThreadId,
     providerSessionId: TrimmedNonEmptyString,

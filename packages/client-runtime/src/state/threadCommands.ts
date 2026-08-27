@@ -12,6 +12,7 @@ import {
   type CreateThreadInput,
   type DeleteThreadInput,
   type InterruptThreadTurnInput,
+  type AcceptThreadArtifactInput,
   type RespondToThreadApprovalInput,
   type RespondToThreadUserInputInput,
   type RevertThreadCheckpointInput,
@@ -32,6 +33,7 @@ import {
   createThread,
   deleteThread,
   interruptThreadTurn,
+  acceptThreadArtifact,
   respondToThreadApproval,
   respondToThreadUserInput,
   revertThreadCheckpoint,
@@ -52,6 +54,7 @@ import {
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 
 export type {
+  AcceptThreadArtifactInput,
   ArchiveThreadInput,
   CreateThreadInput,
   DeleteThreadInput,
@@ -189,6 +192,12 @@ export function createThreadEnvironmentAtoms<R, E>(
     respondToUserInput: createEnvironmentCommand(runtime, {
       label: "environment-data:commands:thread:respond-to-user-input",
       execute: (input: RespondToThreadUserInputInput) => respondToThreadUserInput(input),
+      scheduler,
+      concurrency,
+    }),
+    acceptArtifact: createEnvironmentCommand(runtime, {
+      label: "environment-data:commands:thread:accept-artifact",
+      execute: (input: AcceptThreadArtifactInput) => acceptThreadArtifact(input),
       scheduler,
       concurrency,
     }),

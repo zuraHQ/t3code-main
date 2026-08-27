@@ -1303,6 +1303,63 @@ export const decideOrchestrationCommand = Effect.fn("decideOrchestrationCommand"
       };
     }
 
+    case "thread.artifact.upsert": {
+      yield* requireThread({
+        readModel,
+        command,
+        threadId: command.threadId,
+      });
+      return {
+        ...(yield* withEventBase({
+          aggregateKind: "thread",
+          aggregateId: command.threadId,
+          occurredAt: command.createdAt,
+          commandId: command.commandId,
+        })),
+        type: "thread.artifact-upserted",
+        payload: {
+          threadId: command.threadId,
+          artifact: command.artifact,
+        },
+      };
+    }
+
+    case "thread.artifact.accept": {
+      const thread = yield* requireThread({
+        readModel,
+        command,
+        threadId: command.threadId,
+      });
+      const artifact = thread.artifacts.find((entry) => entry.id === command.artifactId);
+      if (artifact === undefined) {
+        return yield* new OrchestrationCommandInvariantError({
+          commandType: command.type,
+          detail: `Artifact '${command.artifactId}' does not exist on thread '${command.threadId}'.`,
+        });
+      }
+      if (!artifact.variants.some((variant) => variant.id === command.variantId)) {
+        return yield* new OrchestrationCommandInvariantError({
+          commandType: command.type,
+          detail: `Variant '${command.variantId}' does not exist on artifact '${command.artifactId}'.`,
+        });
+      }
+      return {
+        ...(yield* withEventBase({
+          aggregateKind: "thread",
+          aggregateId: command.threadId,
+          occurredAt: command.createdAt,
+          commandId: command.commandId,
+        })),
+        type: "thread.artifact-accepted",
+        payload: {
+          threadId: command.threadId,
+          artifactId: command.artifactId,
+          variantId: command.variantId,
+          acceptedAt: command.createdAt,
+        },
+      };
+    }
+
     case "thread.turn.diff.complete": {
       yield* requireThread({
         readModel,
